@@ -1,0 +1,39 @@
+# E0XX (proposal, 전성진): E003 recipe + random image shift augmentation (±3 %, no rotation, no color jitter).
+# Axis: data augmentation. Target failure: grasp misses → retries → 30 s time limit (grasp_pos / place_pos).
+# Motivation (📏): E003 train L1 0.367 → 0.153 while held-out L1 0.415 → 0.432 (5k → 40k), i.e. 90 demos are
+# memorized and the policy places the gripper imprecisely on unseen layouts. Random shifts are the standard
+# regularizer for image-based RL/BC (DrQ random shift, Diffusion Policy random crop). Only shifts: sim eval renders with the
+# same lighting/textures as the data, so color jitter is not expected to matter in sim and overlaps more with DR.
+# ±3 % (≤19 px x, ≤14 px y at 640×480) rather than lerobot's default 5 % + ±5° so the wrist view's
+# gripper–orange offset is not distorted much. Train frames only; held-out (eval_split) frames are unaugmented.
+exp_id: E0XX
+exp_dir: E0XX_act_orange_2cam_b8_c50_shift3
+run_id: act_orange_2cam_b8_val10_c50_shift3
+entrypoint: lerobot-train
+notes: >
+  Identical to E003 (configs/train/act_orange_2cam_b8_val10_c50.yaml) except --dataset.image_transforms.enable=true
+  with a single RandomAffine (degrees 0, translate 0.03) applied to every train frame of both cameras, each camera
+  with its own random shift. The JSON value of --dataset.image_transforms.tfs replaces lerobot's default 6-transform
+  set (checked with draccus in lerobot 0.7.0). Model and checkpoint format are unchanged (plain ACTPolicy), so
+  sim/act_policy_server.py needs no change. Compare against E003 @ 40k on the same 50 layouts.
+args:
+  - --dataset.repo_id=edge-inference/cohab-so101-pick-orange-dataset
+  - --dataset.root=$HOME/datasets/cohab_orange
+  - --dataset.video_backend=pyav
+  - --dataset.eval_split=0.1
+  - --dataset.image_transforms.enable=true
+  - '--dataset.image_transforms.tfs={"affine": {"weight": 1.0, "type": "RandomAffine", "kwargs": {"degrees": [0.0, 0.0], "translate": [0.03, 0.03]}}}'
+  - --policy.type=act
+  - --policy.chunk_size=50
+  - --policy.n_action_steps=25
+  - --policy.device=mps
+  - --policy.push_to_hub=false
+  - --batch_size=8
+  - --num_workers=8
+  - --steps=40000
+  - --log_freq=500
+  - --save_freq=10000
+  - --eval_steps=5000
+  - --trackio.enable=false
+  - --output_dir=runs/act_orange_2cam_b8_val10_c50_shift3
+  - --job_name=act_orange_2cam_b8_val10_c50_shift3
