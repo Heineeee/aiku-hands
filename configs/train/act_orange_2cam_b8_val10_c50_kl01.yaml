@@ -1,0 +1,35 @@
+# E0XX (proposal, 전성진): E003 recipe with kl_weight 10 → 0.1, to stop the CVAE latent from collapsing.
+# Axis: loss formulation. Target failure: stalls (stall_jitter) and "air grasps" if they come from averaging demos.
+# Why it collapses (📏 experiments/E00{1,2,3}_*/metrics/train.jsonl, lerobot modeling_act.py:148-163):
+#   loss = mean-over-elements L1 + kl_weight * sum-over-32-dims KL. At 500 steps 10*KL is 85 % of the loss, and KL is
+#   < 5e-4 from 30.5k (E003). With kl_weight 10, keeping 1 nat in z costs 10 loss units while the whole L1 is
+#   0.15-0.7, so z can never pay for itself. 0.1 is the first value where 1 nat costs about what L1 is (0.1).
+# Held-out L1 is computed in eval mode with z = 0 (no VAE encoder), so a decoder that leans on z shows up there.
+exp_id: E0XX
+exp_dir: E0XX_act_orange_2cam_b8_c50_kl01
+run_id: act_orange_2cam_b8_val10_c50_kl01
+entrypoint: lerobot-train
+notes: >
+  Identical to E003 (configs/train/act_orange_2cam_b8_val10_c50.yaml) except --policy.kl_weight=0.1 (default 10).
+  Model, checkpoint format and inference (z = 0) are unchanged (plain ACTPolicy), so sim/act_policy_server.py needs
+  no change. Watch kld_loss in train.jsonl (E003: 0.000 from 30.5k) and held-out L1 (E003: 0.432 @40k).
+args:
+  - --dataset.repo_id=edge-inference/cohab-so101-pick-orange-dataset
+  - --dataset.root=$HOME/datasets/cohab_orange
+  - --dataset.video_backend=pyav
+  - --dataset.eval_split=0.1
+  - --policy.type=act
+  - --policy.chunk_size=50
+  - --policy.n_action_steps=25
+  - --policy.kl_weight=0.1
+  - --policy.device=mps
+  - --policy.push_to_hub=false
+  - --batch_size=8
+  - --num_workers=8
+  - --steps=40000
+  - --log_freq=500
+  - --save_freq=10000
+  - --eval_steps=5000
+  - --trackio.enable=false
+  - --output_dir=runs/act_orange_2cam_b8_val10_c50_kl01
+  - --job_name=act_orange_2cam_b8_val10_c50_kl01
