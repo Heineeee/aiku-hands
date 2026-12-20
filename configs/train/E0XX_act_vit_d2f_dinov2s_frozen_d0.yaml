@@ -1,0 +1,31 @@
+# D2-F: recipe 4-2 with ACT's ResNet18 replaced by a frozen DINOv2 ViT-S/14 (HF facebook/dinov2-small).
+# Input 210x280 -> 15x20 patch tokens per camera (same 300 tokens as ResNet18 layer4). src/aiku_hands/policies/act_vit.
+# Evaluation: sim/act_policy_server.py --policy_class act_vit.
+exp_id: E0XX
+exp_dir: E0XX_act_vit_backbone
+run_id: act_vit_d2f_dinov2s_frozen_d0
+entrypoint: scripts/train_act_vit.py
+notes: >
+  Recipe 4-2 (E003 + --policy.dropout=0.0), DINO backbone experiment condition D2-F. Seeds 3000 and 4000 via --seed.
+args:
+  - --dataset.repo_id=edge-inference/cohab-so101-pick-orange-dataset
+  - --dataset.root=$HOME/datasets/cohab_orange
+  - --dataset.video_backend=pyav
+  - --dataset.eval_split=0.1
+  - --policy.type=act_vit
+  - --policy.vision_backbone_type=dinov2_vits14
+  - --policy.freeze_backbone=true
+  - --policy.chunk_size=50
+  - --policy.n_action_steps=25
+  - --policy.dropout=0.0
+  - --policy.device=mps
+  - --policy.push_to_hub=false
+  - --batch_size=8
+  - --num_workers=8
+  - --steps=40000
+  - --log_freq=500
+  - --save_freq=10000
+  - --eval_steps=5000
+  - --trackio.enable=false
+  - --output_dir=runs/act_vit_d2f_dinov2s_frozen_d0
+  - --job_name=act_vit_d2f_dinov2s_frozen_d0

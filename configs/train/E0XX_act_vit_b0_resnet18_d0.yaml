@@ -1,0 +1,28 @@
+# B0 (DINO backbone experiment baseline): recipe 4-2 = E003 (act_orange_2cam_b8_val10_c50.yaml) + --policy.dropout=0.0.
+# Plain lerobot ACT, ResNet18 ImageNet backbone, 480x640 input.
+exp_id: E0XX
+exp_dir: E0XX_act_vit_backbone
+run_id: act_vit_b0_resnet18_d0
+entrypoint: lerobot-train
+notes: >
+  Recipe 4-2 (E003 + --policy.dropout=0.0), DINO backbone experiment condition B0. Seeds 3000 and 4000 via --seed.
+args:
+  - --dataset.repo_id=edge-inference/cohab-so101-pick-orange-dataset
+  - --dataset.root=$HOME/datasets/cohab_orange
+  - --dataset.video_backend=pyav
+  - --dataset.eval_split=0.1
+  - --policy.type=act
+  - --policy.chunk_size=50
+  - --policy.n_action_steps=25
+  - --policy.dropout=0.0
+  - --policy.device=mps
+  - --policy.push_to_hub=false
+  - --batch_size=8
+  - --num_workers=8
+  - --steps=40000
+  - --log_freq=500
+  - --save_freq=10000
+  - --eval_steps=5000
+  - --trackio.enable=false
+  - --output_dir=runs/act_vit_b0_resnet18_d0
+  - --job_name=act_vit_b0_resnet18_d0

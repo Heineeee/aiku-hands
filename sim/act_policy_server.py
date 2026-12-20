@@ -19,6 +19,9 @@ camera rename map saved with the checkpoint (or --rename_map) says which policy 
 --policy_class goal_act: the goal-conditioned ACT of this repo (src/aiku_hands/policies/goal_act); same inputs and
 answers as ACT.
 
+--policy_class act_vit: ACT with a ViT (DINOv2 / DINOv3 / SigLIP) backbone (src/aiku_hands/policies/act_vit); same inputs
+and answers as ACT. The backbone is built from the HF config saved in the checkpoint, so nothing is downloaded.
+
 --takeover_ckpt PATH [--place_free on|strict]: a second ACT checkpoint answers after the arm has stalled, until it has put
 something down; a held orange is let go of when the arm stands still with it; --place_free puts oranges down on a free
 spot inside the plate (simulator only). See src/aiku_hands/inference/takeover.py. Without the flag nothing changes.
@@ -63,19 +66,22 @@ class ActServer:
         from lerobot.configs.policies import PreTrainedConfig
         from lerobot.policies.factory import make_pre_post_processors
 
-        if policy_class == "goal_act":  # a policy of this repo: its config type is registered before the checkpoint's config is read
+        if policy_class in ("goal_act", "act_vit"):  # a policy of this repo: its config type is registered before the checkpoint's config is read
             sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-            from aiku_hands.policies.goal_act.modeling_goal_act import GoalACTPolicy
+            if policy_class == "goal_act":
+                from aiku_hands.policies.goal_act.modeling_goal_act import GoalACTPolicy as repo_policy_cls
+            else:
+                from aiku_hands.policies.act_vit.modeling_act_vit import ACTViTPolicy as repo_policy_cls
         cfg = PreTrainedConfig.from_pretrained(ckpt)
         cfg.device = device  # checkpoint was trained on mps; override for this host
         overrides = {"device_processor": {"device": device}}
-        if policy_class in ("act", "goal_act"):
+        if policy_class in ("act", "goal_act", "act_vit"):
             from lerobot.policies.act.modeling_act import ACTPolicy
 
             if temporal_ensemble is not None:  # must be set before the policy is built (creates the ensembler)
                 cfg.temporal_ensemble_coeff = float(temporal_ensemble)
                 cfg.n_action_steps = 1
-            policy_cls = ACTPolicy if policy_class == "act" else GoalACTPolicy
+            policy_cls = ACTPolicy if policy_class == "act" else repo_policy_cls
             self.policy = policy_cls.from_pretrained(ckpt, config=cfg).to(device).eval()
         else:
             from lerobot.policies.smolvla.modeling_smolvla import SmolVLAPolicy
@@ -157,7 +163,7 @@ def main() -> int:
     ap.add_argument("--host", default="127.0.0.1", help="0.0.0.0 only on a trusted network (Tailscale)")
     ap.add_argument("--port", type=int, default=DEFAULT_PORT)
     ap.add_argument("--temporal_ensemble", type=float, default=None, help="ACT temporal ensembling coeff (0.01)")
-    ap.add_argument("--policy_class", default="act", choices=["act", "smolvla", "goal_act"], help="checkpoint type")
+    ap.add_argument("--policy_class", default="act", choices=["act", "smolvla", "goal_act", "act_vit"], help="checkpoint type")
     ap.add_argument("--task", default=None, help="language instruction (required by --policy_class smolvla)")
     ap.add_argument("--rename_map", type=json.loads, default=None,
                     help='smolvla: JSON {sim camera key: policy camera key}; default = the map saved with the checkpoint')
